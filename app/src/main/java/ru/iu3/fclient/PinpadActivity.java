@@ -3,74 +3,91 @@ package ru.iu3.fclient;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.Button;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
+import java.text.DecimalFormat;
 
 public class PinpadActivity extends AppCompatActivity {
 
-    TextView tvPin;
-    String pin = "";
-    final int MAX_KEYS = 10;
+    private StringBuilder pin = new StringBuilder();
+    private TextView pinDisplay;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_pinpad);
 
-        tvPin = findViewById(R.id.txtPin);
+        pinDisplay = findViewById(R.id.pinDisplay);
 
-        MainActivity.initRng();
+        // Обработка параметров из enterPin
+        TextView ta = findViewById(R.id.txtAmount);
+        String amt = getIntent().getStringExtra("amount");
+        if (amt != null && !amt.isEmpty()) {
+            try {
+                Long f = Long.valueOf(amt);
+                DecimalFormat df = new DecimalFormat("#,###,###,##0.00");
+                String s = df.format(f);
+                ta.setText("Сумма: " + s + " коп.");
+            } catch (NumberFormatException e) {
+                ta.setText("Сумма: " + amt);
+            }
+        }
 
-        ShuffleKeys();
+        TextView tp = findViewById(R.id.txtPtc);
+        int pts = getIntent().getIntExtra("ptc", 0);
+        if (pts == 2)
+            tp.setText("Осталось две попытки");
+        else if (pts == 1)
+            tp.setText("Осталась одна попытка");
+        else
+            tp.setText("Попыток: " + pts);
 
-        findViewById(R.id.btnOK).setOnClickListener((View) -> {
-            Intent it = new Intent();
-            it.putExtra("pin", pin);
-            setResult(RESULT_OK, it);
+        // Обработчики кнопок цифровой клавиатуры
+        setupButton(R.id.btn0, "0");
+        setupButton(R.id.btn1, "1");
+        setupButton(R.id.btn2, "2");
+        setupButton(R.id.btn3, "3");
+        setupButton(R.id.btn4, "4");
+        setupButton(R.id.btn5, "5");
+        setupButton(R.id.btn6, "6");
+        setupButton(R.id.btn7, "7");
+        setupButton(R.id.btn8, "8");
+        setupButton(R.id.btn9, "9");
+
+        findViewById(R.id.btnClear).setOnClickListener(v -> {
+            pin.setLength(0);
+            updatePinDisplay();
+        });
+
+        findViewById(R.id.btnEnter).setOnClickListener(v -> {
+            Intent result = new Intent();
+            result.putExtra("pin", pin.toString());
+            setResult(RESULT_OK, result);
             finish();
         });
 
-        findViewById(R.id.btnReset).setOnClickListener((View) -> {
-            pin = "";
-            tvPin.setText("");
+        findViewById(R.id.btnCancel).setOnClickListener(v -> {
+            setResult(RESULT_CANCELED);
+            finish();
         });
     }
 
-    public void keyClick(View v)
-    {
-        String key = ((TextView)v).getText().toString();
-        int sz = pin.length();
-        if (sz < 4)
-        {
-            pin += key;
-            tvPin.setText("****".substring(3 - sz));
-        }
+    private void setupButton(int id, String value) {
+        findViewById(id).setOnClickListener(v -> {
+            if (pin.length() < 4) {
+                pin.append(value);
+                updatePinDisplay();
+            }
+        });
     }
 
-    protected void ShuffleKeys()
-    {
-        Button keys[] = new Button[] {
-                findViewById(R.id.btnKey0),
-                findViewById(R.id.btnKey1),
-                findViewById(R.id.btnKey2),
-                findViewById(R.id.btnKey3),
-                findViewById(R.id.btnKey4),
-                findViewById(R.id.btnKey5),
-                findViewById(R.id.btnKey6),
-                findViewById(R.id.btnKey7),
-                findViewById(R.id.btnKey8),
-                findViewById(R.id.btnKey9),
-        };
-
-        byte[] rnd = MainActivity.randomBytes(MAX_KEYS);
-        for(int i = 0; i < MAX_KEYS; i++)
-        {
-            int idx = (rnd[i] & 0xFF) % 10;
-            CharSequence txt = keys[idx].getText();
-            keys[idx].setText(keys[i].getText());
-            keys[i].setText(txt);
+    private void updatePinDisplay() {
+        StringBuilder masked = new StringBuilder();
+        for (int i = 0; i < pin.length(); i++) {
+            masked.append("•");
         }
+        pinDisplay.setText(masked.toString());
     }
 }
