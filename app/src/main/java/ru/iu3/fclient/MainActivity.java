@@ -2,90 +2,76 @@ package ru.iu3.fclient;
 
 import androidx.appcompat.app.AppCompatActivity;
 import android.os.Bundle;
-import android.widget.TextView;
-import android.util.Log;  // ← ← добавь для отладки
+import android.widget.Button;
+import android.widget.Toast;
+import android.view.View;
+import android.content.Intent;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+
+// Импорт для Apache Commons Codec (как в методичке)
+import org.apache.commons.codec.DecoderException;
+import org.apache.commons.codec.binary.Hex;
 
 public class MainActivity extends AppCompatActivity {
 
-    // Загрузка native-библиотек (ИСПРАВЛЕНО)
+    // Загрузка native-библиотек (как в методичке)
     static {
-        System.loadLibrary("fclient");      // ← ← твоя библиотека из CMake
-        System.loadLibrary("mbedcrypto");   // ← ← mbedtls
+        System.loadLibrary("fclient");
+        System.loadLibrary("mbedcrypto");
     }
+
+    // Поле для ActivityResultLauncher (как в методичке)
+    ActivityResultLauncher<Intent> activityResultLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        initRng();
 
-        TextView tv = findViewById(R.id.sample_text);
-        tv.setText(stringFromJNI());
-
-        // ========== ТЕСТОВЫЕ ВЫЗОВЫ (как в методичке) ==========
-        runTests();
-    }
-
-    // Метод для тестирования (добавь его!)
-    private void runTests() {
-        Log.d("TEST", "=== НАЧАЛО ТЕСТОВ ===");
-
-        // 1. Тест RNG
-        int rngResult = initRng();
-        Log.d("TEST", "initRng() = " + rngResult);
-
-        // 2. Тест randomBytes
-        byte[] random = randomBytes(16);
-        if (random != null) {
-            Log.d("TEST", "randomBytes(16) = " + bytesToHex(random));
-        }
-
-        // 3. Тест 3DES - ИСПРАВЛЕННЫЙ КЛЮЧ!
-        // 32 hex-символа = 16 байт (2-key 3DES)
-        byte[] key = hexToBytes("0123456789ABCDEF0123456789ABCDEF");
-        byte[] data = hexToBytes("000000000000000102");  // 9 байт
-
-        Log.d("TEST", "Key length: " + key.length + " bytes");
-        Log.d("TEST", "Data length: " + data.length + " bytes");
-
-        byte[] encrypted = encrypt(key, data);
-        if (encrypted != null && encrypted.length > 0) {
-            Log.d("TEST", "Encrypted: " + bytesToHex(encrypted));
-
-            byte[] decrypted = decrypt(key, encrypted);
-            if (decrypted != null && decrypted.length > 0) {
-                Log.d("TEST", "Decrypted: " + bytesToHex(decrypted));
-
-                if (java.util.Arrays.equals(data, decrypted)) {
-                    Log.i("TEST", "✅ 3DES TEST PASSED!");
-                } else {
-                    Log.e("TEST", "❌ Data mismatch!");
+        // Инициализация лаунчера для результата от PinpadActivity (как в методичке)
+        activityResultLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK) {
+                        Intent data = result.getData();
+                        // обработка результата
+                        String pin = data.getStringExtra("pin");
+                        Toast.makeText(MainActivity.this, pin, Toast.LENGTH_SHORT).show();
+                    }
                 }
-            } else {
-                Log.e("TEST", "❌ decrypt returned empty!");
-            }
-        } else {
-            Log.e("TEST", "❌ encrypt returned empty! Key length: " + key.length);
-        }
-
-        Log.d("TEST", "=== КОНЕЦ ТЕСТОВ ===");
+        );
     }
 
-    // Вспомогательный метод: строка HEX → байты
-    private byte[] hexToBytes(String hex) {
-        int len = hex.length();
-        byte[] data = new byte[len / 2];
-        for (int i = 0; i < len; i += 2) {
-            data[i / 2] = (byte) ((Character.digit(hex.charAt(i), 16) << 4)
-                    + Character.digit(hex.charAt(i+1), 16));
-        }
-        return data;
+    // Обработчик нажатия кнопки (как в методичке)
+    public void onButtonClick(View v)
+    {
+        // Тест 3DES с данными из методички
+        byte[] key = stringToHex("0123456789ABCDEF0123456789ABCDE0");
+        byte[] enc = encrypt(key, stringToHex("000000000000000102"));
+        byte[] dec = decrypt(key, enc);
+        String s = new String(Hex.encodeHex(dec)).toUpperCase();
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+
+        // Запуск PinpadActivity (как в методичке)
+        Intent it = new Intent(this, PinpadActivity.class);
+        activityResultLauncher.launch(it);
     }
 
-    // Вспомогательный метод: байты → строка HEX
-    private String bytesToHex(byte[] bytes) {
-        StringBuilder sb = new StringBuilder();
-        for (byte b : bytes) sb.append(String.format("%02X", b));
-        return sb.toString();
+    // Вспомогательная функция для преобразования строки в двоичный массив (как в методичке)
+    public static byte[] stringToHex(String s)
+    {
+        byte[] hex;
+        try
+        {
+            hex = Hex.decodeHex(s.toCharArray());
+        }
+        catch (DecoderException ex)
+        {
+            hex = null;
+        }
+        return hex;
     }
 
     // ========== NATIVE МЕТОДЫ ==========

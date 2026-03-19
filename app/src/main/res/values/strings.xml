@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">fclient</string>
+    <string name="title_activity_pif_paf">PifPafActivity</string>
+    <string name="title_activity_main_activity.java">MainActivity.java</string>
+    <string name="title_activity_pinpad">PinpadActivity</string>
 </resources>
